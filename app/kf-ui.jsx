@@ -1,6 +1,7 @@
 const { useState: useStateK, useEffect: useEffectK, useRef: useRefK } = React;
 
 const KF_ICONS = {
+ route:"M6 16a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15",
  cake:"M4 21h16M5 21v-7h14v7M5 17.5c2.3 1.2 3.4-1 5.2 0s3.4 1.2 5.2 0 2.6-1.2 3.6-.4M12 14v-3M12 8.5a1.6 1.6 0 0 1-1.6-1.6C10.4 5.4 12 3 12 3s1.6 2.4 1.6 3.9A1.6 1.6 0 0 1 12 8.5z",
  home:"M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z", coach:"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
  trend:"M3 17l6-6 4 4 8-8M14 7h7v7", image:"M3 5h18v14H3zM21 15l-5-5L5 19M9 9.5a1 1 0 1 0 0 .01", cap:"M22 10 12 5 2 10l10 5 10-5zM6 12v5c3 2 9 2 12 0v-5",

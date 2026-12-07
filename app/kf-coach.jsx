@@ -115,7 +115,7 @@ function kfNewId(db, type) {
 }
 
 function TeamTab({ ctx }) {
- const db = useDB(), [q, setQ] = useStateK(""), [flt, setFlt] = useStateK("drivers"), [add, setAdd] = useStateK(false), [made, setMade] = useStateK(null), [f, setF] = useStateK({ name: "", cls: "", type: "academy", role: "academy", email: "", phone: "", plan: "yearly", paid: "" });
+ const db = useDB(), [q, setQ] = useStateK(""), [flt, setFlt] = useStateK("drivers"), [add, setAdd] = useStateK(() => !!sessionStorage.getItem("kf.addstaff")), [made, setMade] = useStateK(null), [f, setF] = useStateK(() => sessionStorage.getItem("kf.addstaff") ? (sessionStorage.removeItem("kf.addstaff"), { name: "", cls: "", type: "staff", role: "mechanic", email: "", phone: "", plan: "yearly", paid: "" }) : { name: "", cls: "", type: "academy", role: "academy", email: "", phone: "", plan: "yearly", paid: "" });
  const people = Object.entries(db.users).filter(([, u]) => (flt === "all" || (flt === "staff" ? kfStaff(u) : !kfStaff(u))) && (u.name + u.id).toLowerCase().includes(q.toLowerCase())).sort((a, b) => KF.roles[b[1].role].rank - KF.roles[a[1].role].rank || a[1].name.localeCompare(b[1].name));
  const set = (k, p) => KFDB.update(d => { d.users[k] = { ...d.users[k], ...p }; });
  const [pc, setPc] = useStateK(""), [cErr, setCErr] = useStateK(""), [cBusy, setCBusy] = useStateK(false), minPc = f.type === "staff" ? 8 : 6;

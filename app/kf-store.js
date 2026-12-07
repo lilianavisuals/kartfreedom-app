@@ -51,6 +51,10 @@ window.KFDB = (function () {
    gone.forEach(k => { delete s.users[k]; ["notes", "skills", "sessions", "setup", "folders", "photos", "owned", "done", "quiz", "req", "payments", "reads"].forEach(x => s[x] && delete s[x][k]); });
    Object.keys(s.msgs).forEach(c => { s.msgs[c] = s.msgs[c].filter(m => !gone.includes(m.from)); if (c.startsWith("dm:") && gone.some(g => c.includes(g))) delete s.msgs[c]; });
    kfSyncRoster(s, true); }
+  if (!s.evseed2 && window.kfSeedEvents) { s.evseed2 = 1; Object.assign(s, kfSeedEvents(s.users)); ch = true; }
+  if (!s.feedseed2 && window.kfSeedPosts) { s.feedseed2 = 1; s.posts = [...kfSeedPosts(s.users), ...(s.posts || []).filter(p => !/^p-/.test(p.id))]; ch = true; }
+  if (!s.trk1) { s.trk1 = 1; const e = (s.events || []).find(x => x.id === "e-p1"); if (e) e.track = { name: "Trackhouse Motorplex", turns: 11 }; ch = true; }
+  if (!s.photoOrders && window.kfSeedEvents) { s.photoOrders = kfSeedEvents(s.users).photoOrders; ch = true; }
   return ch;
  }
  function seed() {

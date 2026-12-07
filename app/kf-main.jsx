@@ -1,25 +1,30 @@
 const KF_UI = "kfui.v1";
 const kfQS = new URLSearchParams(location.search);
-const KF_AS = KF_LIVE ? undefined : { member: "member:270001", academy: "academy:270002", coach: "member:000001", owner: "member:000001", manager: "member:000002", daria: "member:000003", tanner: "member:270003" }[kfQS.get("as")];
+const kfKeyOf = n => Object.keys(KFDB.state.users).find(k => KFDB.state.users[k].name === n);
+const KF_AS = KF_LIVE ? undefined : { member: "member:270001", academy: "academy:270002", coach: "member:000001", owner: "member:000001", manager: "member:000002", daria: "member:000003", alex: kfKeyOf("Alex Stanfield"), emmanuel: kfKeyOf("Emmanuel Espinal"), tanner: "member:270003" }[kfQS.get("as")];
 const KF_SCAN = kfQS.get("as") === "scan", KF_TAB = kfQS.get("tab");
 const kfLoadUI = () => { try { return JSON.parse(sessionStorage.getItem(KF_UI)) || {}; } catch (e) { return {}; } };
 const KF_DBKEYS = ["owned", "done", "quiz", "req"];
 const KF_TABS = {
- owner: [["drivers", "Drivers", "users"], ["chat", "Chat", "chat"], ["academy", "Academy", "cap"], ["billing", "Payments", "card"], ["gifts", "Gift cards", "award"], ["team", "Accounts", "shield"]],
- manager: [["drivers", "Drivers", "users"], ["billing", "Payments", "card"], ["gifts", "Gift cards", "award"], ["ids", "ID cards", "id"], ["team", "Accounts", "shield"], ["academy", "Academy", "cap"], ["chat", "Chat", "chat"]],
- office: [["drivers", "Drivers", "users"], ["billing", "Payments", "card"], ["gifts", "Gift cards", "award"], ["team", "Accounts", "shield"], ["academy", "Academy", "cap"], ["chat", "Chat", "chat"]],
- coach: [["drivers", "Drivers", "users"], ["chat", "Chat", "chat"], ["academy", "Academy", "cap"]],
- mechanic: [["drivers", "Drivers", "users"], ["chat", "Chat", "chat"], ["academy", "Academy", "cap"]],
- coachmech: [["drivers", "Drivers", "users"], ["chat", "Chat", "chat"], ["academy", "Academy", "cap"]],
- staff: [["drivers", "Drivers", "users"], ["chat", "Chat", "chat"], ["academy", "Academy", "cap"]],
- member: [["home", "Home", "home"], ["progress", "Progress", "trend"], ["photos", "Photos", "image"], ["academy", "Academy", "cap"], ["chat", "Chat", "chat"]],
- academy: [["home", "Home", "home"], ["academy", "Academy", "cap"], ["chat", "Chat", "chat"], ["progress", "Progress", "trend", 1], ["photos", "Photos", "image", 1]]
+ owner: [["drivers", "Drivers", "users"], ["feed", "Feed", "image"], ["events", "Events", "cal"], ["chat", "Chat", "chat"], ["academy", "Academy", "cap"], ["billing", "Payments", "card"], ["gifts", "Gift cards", "award"], ["team", "Accounts", "shield"]],
+ manager: [["drivers", "Drivers", "users"], ["feed", "Feed", "image"], ["events", "Events", "cal"], ["billing", "Payments", "card"], ["gifts", "Gift cards", "award"], ["ids", "ID cards", "id"], ["team", "Accounts", "shield"], ["academy", "Academy", "cap"], ["chat", "Chat", "chat"]],
+ office: [["drivers", "Drivers", "users"], ["feed", "Feed", "image"], ["events", "Events", "cal"], ["billing", "Payments", "card"], ["gifts", "Gift cards", "award"], ["team", "Accounts", "shield"], ["academy", "Academy", "cap"], ["chat", "Chat", "chat"]],
+ coach: [["drivers", "Drivers", "users"], ["feed", "Feed", "image"], ["events", "Events", "cal"], ["chat", "Chat", "chat"], ["academy", "Academy", "cap"]],
+ mechanic: [["drivers", "Drivers", "users"], ["feed", "Feed", "image"], ["events", "Events", "cal"], ["chat", "Chat", "chat"], ["academy", "Academy", "cap"]],
+ coachmech: [["drivers", "Drivers", "users"], ["feed", "Feed", "image"], ["events", "Events", "cal"], ["chat", "Chat", "chat"], ["academy", "Academy", "cap"]],
+ staff: [["drivers", "Drivers", "users"], ["feed", "Feed", "image"], ["events", "Events", "cal"], ["chat", "Chat", "chat"], ["academy", "Academy", "cap"]],
+ member: [["home", "Home", "home"], ["feed", "Feed", "image"], ["events", "Events", "cal"], ["progress", "Progress", "trend"], ["photos", "Photos", "image"], ["academy", "Academy", "cap"], ["chat", "Chat", "chat"]],
+ academy: [["home", "Home", "home"], ["feed", "Feed", "image"], ["events", "Events", "cal"], ["academy", "Academy", "cap"], ["chat", "Chat", "chat"], ["progress", "Progress", "trend", 1], ["photos", "Photos", "image", 1]]
 };
 
 function KFApp() {
  const db = useDB();
  const [ui, setUI] = useStateK(() => ({ session: null, tab: null, stack: [], chatOpen: null, ...kfLoadUI(), ...(KF_AS ? { session: KF_AS, tab: KF_TAB, stack: [] } : KF_SCAN ? { session: null, stack: [] } : {}) }));
  useEffectK(() => { sessionStorage.setItem(KF_UI, JSON.stringify(ui)); }, [ui]);
+ useEffectK(() => { const go = () => { const r = kfTrackRoute(), m = /^#\/events\/([^/?]+)$/.exec(location.hash);
+  if (r) setUI(o => o.stack.some(s => s.t === "track") ? o : ({ ...o, tab: "events", stack: [{ t: "event", id: r.id }, { t: "track", id: r.id, corner: r.corner, deep: 1 }] }));
+  else if (m) setUI(o => o.stack.length && o.stack[o.stack.length - 1].t === "event" ? o : ({ ...o, tab: "events", stack: [{ t: "event", id: decodeURIComponent(m[1]) }] })); };
+  go(); addEventListener("hashchange", go); return () => removeEventListener("hashchange", go); }, []);
  const [toast, setToast] = useStateK(null), prev = useRefK(null);
  const key = KF_LIVE ? KFDB.me : ui.session, user = key && db.users[key];
  const acc = user && db.owned[key], accLive = acc && (!acc.until || acc.until > Date.now());
@@ -29,6 +34,7 @@ function KFApp() {
  const [tick, setTick] = useStateK(0);
  useEffectK(() => { if (!isBill) return; const t = setInterval(() => setTick(x => x + 1), 6e4); return () => clearInterval(t); }, [isBill]);
  const overdue = isBill ? kfAccessRows(db).filter(r => r.until < Date.now()) : [];
+ const evA = user ? kfEvAlerts(db, key, user) : { n: 0 };
  const myOk = user ? (db.requests || []).filter(r => r.from === key && r.status === "approved").length : 0;
 
  useEffectK(() => {
@@ -41,9 +47,10 @@ function KFApp() {
    else if (openReq > p.openReq) { const r = kfOpenReqs(db)[0], ru = r.from && db.users[r.from]; setToast({ t: "New access request", b: (ru ? ru.name : r.guest.name) + " · " + kfReqLabel(r) + " · " + kfMoney(r.price), tab: "billing" }); }
    else if (myOk > p.myOk) { setToast({ t: "Access confirmed", b: "Payment received. Your access is active.", go: { t: "sub" } }); }
    else if (notes > p.notes && user.role === "member") { const n = db.notes[key][0], by = db.users[n.by]; setToast({ t: "New note from " + (by ? by.name : "your coach"), b: n.text, go: { t: "coach" } }); }
+   else if (evA.n > (p.evN || 0)) { const t = kfEvToast(db, key, user, evA); if (t) setToast(t); }
    else if (conv > p.conv) { setToast({ t: "New message", b: "Open chat to reply.", tab: "chat" }); }
   }
-  prev.current = { key, notes, conv, openReq, myOk, overdue: overdue.length };
+  prev.current = { key, notes, conv, openReq, myOk, overdue: overdue.length, evN: evA.n };
  }, [db.v, key, tick]);
  useEffectK(() => { if (!toast) return; const t = setTimeout(() => setToast(null), toast.bday ? 9000 : 5000); return () => clearTimeout(t); }, [toast]);
  useEffectK(() => { if (!user || !kfCan(user, "admin")) return; const f = "kf.roster.v." + key; if (localStorage.getItem(f) === String(KF_ROSTER_V)) return; localStorage.setItem(f, String(KF_ROSTER_V)); KFDB.update(d => { kfSyncRoster(d, !KF_LIVE); }); }, [key, !!user]);
@@ -71,7 +78,7 @@ function KFApp() {
  const body = tab === "home" ? (isMem ? <MemberHome ctx={ctx}></MemberHome> : <AcademyHome ctx={ctx}></AcademyHome>)
   : tab === "drivers" ? <RosterTab ctx={ctx}></RosterTab> : tab === "team" ? <TeamTab ctx={ctx}></TeamTab>
   : tab === "progress" ? <ProgressTab ctx={ctx}></ProgressTab> : tab === "photos" ? <PhotosTab ctx={ctx}></PhotosTab>
-  : tab === "billing" ? <BillingTab ctx={ctx}></BillingTab> : tab === "gifts" ? <GiftsTab ctx={ctx}></GiftsTab>
+  : tab === "feed" ? <FeedTab ctx={ctx}></FeedTab> : tab === "events" ? <EventsTab ctx={ctx}></EventsTab> : tab === "billing" ? <BillingTab ctx={ctx}></BillingTab> : tab === "gifts" ? <GiftsTab ctx={ctx}></GiftsTab>
   : tab === "ids" ? <iframe className="kf-idframe" src="id-maker.html" title="ID cards"></iframe> : tab === "academy" ? <AcademyTab ctx={ctx}></AcademyTab> : <ChatTab ctx={ctx}></ChatTab>;
  const wish = k => setUi({ tab: "chat", stack: [], chatOpen: kfDM(key, k) });
  const bdOthers = bdays.filter(k => k !== key), bdMe = bdays.includes(key), bdBar = !bdHide && (bdMe || bdOthers.length) && tab === tabs[0][0] ? <div className="kf-bdaybar"><div className="kf-card kf-bdaycard">
@@ -79,8 +86,9 @@ function KFApp() {
   <div><span className="kf-eyebrow">{bdMe ? "Today is your birthday" : "Birthday today"}</span><b>{bdMe ? "Happy birthday, " + user.first + "." : kfBdayNames(db, bdOthers) + (bdOthers.length > 1 ? " have birthdays today." : " has a birthday today.")}</b><small>{bdMe ? (bdOthers.length ? "You share it with " + kfBdayNames(db, bdOthers) + "." : "From everyone at KartFreedom.") : "Wish " + (bdOthers.length > 1 ? "them" : db.users[bdOthers[0]].first) + " a happy birthday."}</small></div>
   <div className="kf-row">{bdOthers.slice(0, 3).map(k => <button key={k} className="kf-btn auto sm" onClick={() => wish(k)}><KIcon n="chat" s={15}></KIcon>{bdOthers.length > 1 ? db.users[k].first : "Send wishes"}</button>)}<button className="kf-icbtn" aria-label="Dismiss" onClick={() => { localStorage.setItem(bdayKey, "1"); setBdHide(true); }}><KIcon n="x" s={16}></KIcon></button></div>
  </div></div> : null;
+ const evBar = !["member", "academy"].includes(user.role) && tab === tabs[0][0] && kfNextEv(db) ? <div className="kf-bdaybar"><NextEventCard ctx={ctx}></NextEventCard></div> : null;
  const top = ui.stack[ui.stack.length - 1];
- const V = top && ({ store: StoreView, checkout: CheckoutView, lesson: LessonView, quiz: QuizView, cert: CertView, id: IdView, join: JoinView, coach: CoachView, driver: DriverView, topicedit: TopicEditView, examedit: ExamEditView, sub: SubView })[top.t];
+ const V = top && ({ store: StoreView, checkout: CheckoutView, lesson: LessonView, quiz: QuizView, cert: CertView, id: IdView, join: JoinView, coach: CoachView, driver: DriverView, topicedit: TopicEditView, examedit: ExamEditView, sub: SubView, event: EventView, evedit: EventEditView, post: PostEditView, track: TrackView })[top.t];
  const hdr = tab === "home" ? (isMem ? "Driver dashboard" : "Academy dashboard") : tabs.find(t => t[0] === tab)[1];
 
  return <div className={"kf role-" + user.role}>
@@ -88,12 +96,12 @@ function KFApp() {
    <nav className="kf-tabs">
     <div className="kf-rail-brand"><img src="assets/kf-mark.png" alt=""></img><b>KartFreedom</b></div>
     {tabs.map(([k, l, ic, lock]) => <button key={k} className={"kf-tab" + (tab === k ? " on" : "") + (lock ? " locked" : "")} onClick={() => lock ? ctx.push({ t: memExp ? "sub" : "join" }) : ctx.go(k)}>
-     <span className="kf-tabic"><KIcon n={ic} s={22}></KIcon>{lock && <i><KIcon n="lock" s={10}></KIcon></i>}{k === "chat" && unread > 0 && <em className="kf-badge">{unread}</em>}{k === "billing" && openReq + overdue.length > 0 && <em className={"kf-badge" + (overdue.length ? " bad" : "")}>{openReq + overdue.length}</em>}</span><span>{l}</span></button>)}
+     <span className="kf-tabic"><KIcon n={ic} s={22}></KIcon>{lock && <i><KIcon n="lock" s={10}></KIcon></i>}{k === "feed" && tab !== "feed" && kfFeedNew(db, key) > 0 && <em className="kf-badge">{kfFeedNew(db, key)}</em>}{k === "events" && evA.n > 0 && <em className="kf-badge">{evA.n}</em>}{k === "chat" && unread > 0 && <em className="kf-badge">{unread}</em>}{k === "billing" && openReq + overdue.length > 0 && <em className={"kf-badge" + (overdue.length ? " bad" : "")}>{openReq + overdue.length}</em>}</span><span>{l}</span></button>)}
     <button className="kf-rail-foot" onClick={() => ctx.push({ t: "id" })}><KAvatar u={user} s={36}></KAvatar><span><b>{user.name}</b><small>{KF.roles[user.role].label} · {user.id}</small></span></button>
    </nav>
    <div className="kf-content">
     <KHeader label={hdr} right={<button className="kf-idbtn" onClick={() => ctx.push({ t: "id" })}><KAvatar u={user} s={30}></KAvatar><span>{user.id}</span></button>}></KHeader>
-    <div className={"kf-scroll" + (tab === "chat" ? " flex" : "")} key={tab}>{bdBar}{body}</div>
+    <div className={"kf-scroll" + (tab === "chat" ? " flex" : "")} key={tab}>{bdBar}{evBar}{body}</div>
    </div>
   </div>
   {V && <div className="kf-over" key={ui.stack.length + top.t + (top.id || "")}><V ctx={ctx} {...top}></V></div>}

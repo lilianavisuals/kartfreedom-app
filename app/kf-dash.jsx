@@ -31,13 +31,15 @@ function ContinueCard({ ctx }) {
 }
 const AcademyMini = ContinueCard;
 
+const kfGreet = () => { const h = +new Date().toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }); return h >= 5 && h < 12 ? "Good morning" : h >= 12 && h < 17 ? "Good afternoon" : h >= 17 && h < 21 ? "Good evening" : "Late session"; };
 function HeroPhoto({ user }) {
- const ac = user.type === "academy";
- return <div className="kf-hero a-hero">
-  {user.hero ? <div className="kf-duo"><img src={user.hero} alt=""></img></div> : <div className="kf-duo none"><img className="kf-heroletters" src="assets/kf-letters-white.png" alt=""></img></div>}
+ const ac = user.type === "academy", [g, setG] = useStateK(kfGreet);
+ useEffectK(() => { const t = setInterval(() => setG(kfGreet()), 6e4); return () => clearInterval(t); }, []);
+ return <div className="kf-hero plain a-hero">
   <div className="kf-hero-t">
    <span className="kf-eyebrow" style={ac ? { color: "var(--orchid)" } : null}>{ac ? "Academy driver" : "KartFreedom member"}</span>
-   <h1 className="kf-h1">{user.name.split(" ").map((w, i) => <React.Fragment key={i}>{i ? <br></br> : null}{w}</React.Fragment>)}</h1>
+   <span className="kf-greet">{g},</span>
+   <h1 className="kf-h1 kf-hero-name">{user.name}</h1>
    <div className="kf-hero-meta"><span>{user.id}</span><span>{user.cls}</span>{user.coach && <span>Coach {user.coach}</span>}</div>
   </div>
  </div>;
@@ -45,12 +47,27 @@ function HeroPhoto({ user }) {
 
 function kfSplit(v) { const [a, b] = String(v).split("."); return { main: a, decimal: b ? "." + b : "" }; }
 
+function RecoCard({ ctx }) {
+ const db = ctx.db, t = kfToday(), up = kfEvList(db).filter(e => (e.end || e.start) >= t), e = up[0], th = up.find(kfIsTrackhouse), a = kfAcademyStats(ctx), items = [];
+ if (th) items.push({ ic: "route", t: "View the track · " + th.track.name, s: th.t + " · " + kfEvWhen(th) + " · 3D walk-through", go: () => ctx.push({ t: "track", id: th.id }) });
+ if (e && (e.advice || []).length) items.push({ ic: "coach", t: "Coach advice for " + (e.round ? e.round : e.t), s: e.advice[0], go: () => ctx.push({ t: "event", id: e.id }) });
+ if (e && !kfMyReg(db, e.id, ctx.key) && kfIsDrv(ctx.user)) items.push({ ic: "cal", t: "Register · " + e.t, s: kfEvWhen(e) + " · " + ((e.track || {}).name || ""), go: () => ctx.push({ t: "event", id: e.id }) });
+ const v = e && (e.videos || [])[0]; if (v) items.push({ ic: "play", t: "Watch onboard", s: v.t, href: v.url });
+ if (ctx.owns && a.next) items.push({ ic: "cap", t: "Next lesson · " + a.next.t, s: "Academy · " + a.done + "/" + a.total + " topics", go: () => ctx.push({ t: "lesson", id: a.next.id }) });
+ if (!items.length) return null;
+ return <section className="kf-sec a-reco"><KSecH label="Recommended for you"></KSecH>
+  <div className="kf-card kf-reco">{items.slice(0, 4).map((x, i) => { const In = <><span className="kf-reco-ic"><KIcon n={x.ic} s={18}></KIcon></span><div><b>{x.t}</b><small>{x.s}</small></div><KIcon n="right" s={16}></KIcon></>;
+   return x.href ? <a key={i} className="kf-reco-row" href={x.href} target="_blank" rel="noopener">{In}</a> : <button key={i} className="kf-reco-row" onClick={x.go}>{In}</button>; })}</div>
+ </section>;
+}
+
 function MemberHome({ ctx }) {
  const db = ctx.db, notes = db.notes[ctx.key] || [], n = notes[0], S = db.sessions[ctx.key] || [], best = S[S.length - 1], prev = S[S.length - 2], a = kfAcademyStats(ctx);
  const dl = best && prev ? (+best.best - +prev.best).toFixed(2) : null;
  const coach = db.users[KFDB.EUG];
  return <div className="kf-pad"><div className="kf-home">
   <HeroPhoto user={ctx.user}></HeroPhoto>
+  <NextEventCard ctx={ctx}></NextEventCard>
   {["expired", "due"].includes(kfBill(ctx.user).st) && <button className={"kf-card kf-dlrow kf-billrow" + (kfBill(ctx.user).st === "expired" ? " bad" : "")} onClick={() => ctx.push({ t: "sub" })}><KIcon n="card"></KIcon><div><b>{kfBill(ctx.user).st === "expired" ? "Membership expired" : "Membership renewal due"}</b><small>{kfOpenReq(ctx.db, ctx.key, "membership") ? "Renewal requested · waiting for Eugene" : kfMoney(kfMemPrice(ctx.db)) + "/yr by Zelle · " + kfBill(ctx.user).label}</small></div><KIcon n="right" s={18}></KIcon></button>}
   <ContinueCard ctx={ctx}></ContinueCard>
   <div className="kf-card kf-stats n3 a-stats">
@@ -66,10 +83,7 @@ function MemberHome({ ctx }) {
     {n.focus && n.focus.length > 0 && <><span className="kf-lbl lilac">Focus</span><ul className="kf-focus">{n.focus.map(f => <li key={f}>{f}</li>)}</ul></>}
    </div> : <div className="kf-card kf-empty"><p className="kf-body sm">No coach notes yet. They appear here the moment your coach posts one.</p></div>}
   </section>
-  <section className="kf-sec a-next">
-   <KSecH label="Next up"><button className="kf-link" onClick={() => ctx.go("progress")}>Progress<KIcon n="right" s={14}></KIcon></button></KSecH>
-   <div className="kf-card kf-list">{KF.upcoming.map(u => <div key={u.date} className="kf-li"><span className="kf-date">{u.date.split(" ")[0]}<b>{u.date.split(" ")[1]}</b></span><div><b>{u.title}</b><small>{u.where} · {u.note}</small></div></div>)}</div>
-  </section>
+  <RecoCard ctx={ctx}></RecoCard>
  </div></div>;
 }
 
@@ -77,6 +91,7 @@ function AcademyHome({ ctx }) {
  const a = kfAcademyStats(ctx), plan = KF.plans[(ctx.owns && ctx.owns.plan) || "yearly"];
  return <div className="kf-pad"><div className="kf-home">
   <HeroPhoto user={ctx.user}></HeroPhoto>
+  <NextEventCard ctx={ctx}></NextEventCard>
   <ContinueCard ctx={ctx}></ContinueCard>
   <div className="kf-card kf-stats a-stats">
    <Stat label="Topics passed" main={String(a.done)} decimal="" unit={"/" + a.total}></Stat>

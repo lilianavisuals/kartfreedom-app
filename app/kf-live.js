@@ -10,14 +10,14 @@
 
  const sb = supabase.createClient(C.supabaseUrl, C.supabaseKey, { auth: { persistSession: true, storageKey: "kf.auth" } });
  const email = (id, v) => id.toLowerCase() + "-" + (v || 1) + "@login.kartfreedom.app";
- const blank = () => ({ v: 0, users: {}, notes: {}, skills: {}, sessions: {}, setup: {}, folders: {}, photos: {}, channels: {}, msgs: {}, reads: {}, academy: JSON.parse(JSON.stringify(demo.AC0)), owned: {}, done: {}, quiz: {}, req: {}, requests: [], payments: {}, membership: { yearly: { label: "Yearly", rate: KF.membership.rate } }, reminders: {}, gifts: [] });
+ const blank = () => ({ v: 0, users: {}, notes: {}, skills: {}, sessions: {}, setup: {}, folders: {}, photos: {}, channels: {}, msgs: {}, reads: {}, academy: JSON.parse(JSON.stringify(demo.AC0)), owned: {}, done: {}, quiz: {}, req: {}, requests: [], payments: {}, membership: { yearly: { label: "Yearly", rate: KF.membership.rate } }, reminders: {}, gifts: [], events: [], eventRegs: [], avail: {}, jobs: [], photoOrders: [], posts: [] });
  let state = blank(), me = null, ch = null, rt = null, chain = Promise.resolve();
  const subs = new Set(), emit = () => subs.forEach(f => f(state));
  ["modules", "pass", "plans"].forEach(k => Object.defineProperty(KF, k, { configurable: true, get: () => state.academy[k] }));
  let lc = null;
  Object.defineProperty(KF, "allLessons", { configurable: true, get: () => { if (lc && lc.m === state.academy.modules) return lc.l; const l = state.academy.modules.flatMap(m => m.lessons.map(x => ({ ...x, m: m.id, mt: m.t }))); lc = { m: state.academy.modules, l }; return l; } });
 
- const T = [["profiles", ["key"]], ["profile_private", ["key"]], ["channels", ["id"]], ["academy", ["id"]], ["settings", ["id"]], ["notes", ["id"]], ["driver_data", ["driver"]], ["folders", ["id"]], ["media", ["id"]], ["messages", ["id"]], ["reads", ["key", "conv"]], ["progress", ["key"]], ["access", ["key"]], ["requests", ["id"]], ["payments", ["id"]], ["gift_certs", ["id"]]];
+ const T = [["profiles", ["key"]], ["profile_private", ["key"]], ["channels", ["id"]], ["academy", ["id"]], ["settings", ["id"]], ["notes", ["id"]], ["driver_data", ["driver"]], ["folders", ["id"]], ["media", ["id"]], ["messages", ["id"]], ["reads", ["key", "conv"]], ["progress", ["key"]], ["access", ["key"]], ["requests", ["id"]], ["payments", ["id"]], ["gift_certs", ["id"]], ["events", ["id"]], ["event_regs", ["id"]], ["staff_avail", ["key"]], ["staff_jobs", ["id"]], ["photo_orders", ["id"]], ["posts", ["id"]]];
  const PK = Object.fromEntries(T);
  function toRows(s) {
   const o = {}; T.forEach(([t]) => o[t] = {});
@@ -40,6 +40,12 @@
   Object.entries(s.payments || {}).forEach(([d, l]) => l.forEach(p => put("payments", { id: p.id, driver: d, at: p.at || 0, amt: +p.amt || 0, what: p.what || null, method: p.method || null, status: p.status || "paid", by_key: p.by || null })));
   if (s._set) put("settings", { id: 1, membership: s.membership || {}, reminders: s.reminders || {} });
   (s.gifts || []).forEach(g => put("gift_certs", { id: g.id, seq: g.seq, year: g.year, no: g.no, pkg: g.pkg, ed: g.ed || "night", to_name: g.to || "", from_name: g.from || "", issued: g.issued || null, buyer: g.buyer || {}, ordered: g.ordered || null, paid: g.paid || null, days: g.days || [], note: g.note || "", by_key: g.by || null, at: g.at || 0 }));
+  (s.events || []).forEach(e => put("events", { id: e.id, data: e, start_day: e.start || null }));
+  (s.eventRegs || []).forEach(r => put("event_regs", { id: r.id, ev: r.ev, driver: r.key, cls: r.cls || null, note: r.note || "", status: r.status || "pending", at: r.at || 0, seen: !!r.seen, seen_d: !!r.seenD }));
+  Object.entries(s.avail || {}).forEach(([k, d]) => put("staff_avail", { key: k, days: d || [] }));
+  (s.jobs || []).forEach(j => put("staff_jobs", { id: j.id, ev: j.ev || null, key: j.key, title: j.title || null, days: j.days || [], note: j.note || "", status: j.status || "asked", upd: j.upd || null, seen_a: !!j.seenA, seen_s: !!j.seenS, by_key: j.by || null, at: j.at || 0 }));
+  (s.posts || []).forEach(p => put("posts", { id: p.id, author: p.key, data: p, at: p.at || 0 }));
+  (s.photoOrders || []).forEach(p => put("photo_orders", { id: p.id, ev: p.ev, driver: p.key, pkg: p.pkg, price: p.price || 0, note: p.note || "", status: p.status || "requested", at: p.at || 0, seen: !!p.seen, seen_d: !!p.seenD }));
   return o;
  }
  function fromRows(R) {
@@ -61,6 +67,12 @@
   R.payments.sort((a, b) => b.at - a.at).forEach(r => push(s.payments, r.driver, { id: r.id, at: +r.at, amt: +r.amt, what: r.what, method: r.method, status: r.status, by: r.by_key }));
   if (R.settings[0]) { s.membership = R.settings[0].membership || s.membership; s.reminders = R.settings[0].reminders || {}; s._set = 1; }
   s.gifts = (R.gift_certs || []).map(r => ({ id: r.id, seq: r.seq, year: r.year, no: r.no, pkg: r.pkg, ed: r.ed, to: r.to_name, from: r.from_name, issued: r.issued, buyer: r.buyer || {}, ordered: r.ordered, paid: r.paid, days: r.days || [], note: r.note, by: r.by_key, at: +r.at }));
+  s.events = (R.events || []).map(r => r.data).filter(Boolean);
+  s.eventRegs = (R.event_regs || []).map(r => ({ id: r.id, ev: r.ev, key: r.driver, cls: r.cls, note: r.note, status: r.status, at: +r.at, seen: r.seen, seenD: r.seen_d }));
+  (R.staff_avail || []).forEach(r => s.avail[r.key] = r.days || []);
+  s.jobs = (R.staff_jobs || []).map(r => ({ id: r.id, ev: r.ev, key: r.key, title: r.title, days: r.days || [], note: r.note, status: r.status, upd: r.upd, seenA: r.seen_a, seenS: r.seen_s, by: r.by_key, at: +r.at }));
+  s.posts = (R.posts || []).map(r => r.data).filter(Boolean);
+  s.photoOrders = (R.photo_orders || []).map(r => ({ id: r.id, ev: r.ev, key: r.driver, pkg: r.pkg, price: +r.price, note: r.note, status: r.status, at: +r.at, seen: r.seen, seenD: r.seen_d }));
   return s;
  }
  async function reload() {
